@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <script src="newtab-gate.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>New Tab</title>
+  <style>
+    :root {
+      --ease: cubic-bezier(.32, .72, 0, 1);           /* iOS spring-like curve */
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+              "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+      --glass: rgba(255, 255, 255, 0.09);
+      --glass-edge: rgba(255, 255, 255, 0.2);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      height: 100%; margin: 0; background: #000; color: #fff;
+      overflow: hidden; font-family: var(--font);
+    }
+
+    /* ---------- background layers (static or compositor-only) ---------- */
+    #star { position: fixed; inset: 0; pointer-events: none; }
+    #star img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .vignette {
+      position: fixed; inset: 0; pointer-events: none;
+      background: radial-gradient(ellipse at center, transparent 48%, #000 100%);
+    }
+
+    /* ---------- lock-screen clock ---------- */
+    .top {
+      position: fixed; top: 7vh; left: 0; right: 0; text-align: center;
+      pointer-events: none; z-index: 1;
+    }
+    #date { font-size: 19px; font-weight: 600; letter-spacing: .01em; opacity: .72; }
+    #clock {
+      margin-top: 2px;
+      font-size: clamp(76px, 11vw, 132px);
+      font-weight: 600;
+      letter-spacing: -.035em;
+      line-height: 1.02;
+      background: linear-gradient(180deg, rgba(255,255,255,.96), rgba(255,255,255,.62));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ---------- glass recipe (iOS style) ---------- */
+    .glass {
+      background: var(--glass);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      backdrop-filter: blur(22px) saturate(180%);
+      border: 1px solid var(--glass-edge);
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.28),
+        inset 0 -1px 0 rgba(255,255,255,.04),
+        0 10px 34px rgba(0,0,0,.45);
+    }
+
+    /* ---------- search ---------- */
+    .wrap {
+      position: fixed; left: 0; right: 0; top: 66vh; z-index: 4;
+      display: flex; justify-content: center;
+    }
+    form { position: relative; width: min(600px, 88vw); }
+    .field {
+      display: flex; align-items: center; gap: 12px;
+      height: 52px; padding: 0 8px 0 20px; border-radius: 26px;
+      transition: transform .5s var(--ease), background .3s, border-color .3s;
+    }
+    form:focus-within .field {
+      transform: scale(1.035);
+      background: rgba(255,255,255,.14);
+      border-color: rgba(255,255,255,.34);
+    }
+    .field > svg { flex: none; opacity: .55; }
+    input {
+      flex: 1; min-width: 0; height: 100%;
+      background: none; border: 0; outline: none; color: #fff;
+      font: 400 17px var(--font); letter-spacing: -.01em;
+      caret-color: #fff;
+    }
+    input::placeholder { color: rgba(255,255,255,.45); }
+    #clear {
+      flex: none; width: 24px; height: 24px; margin-right: 10px; padding: 0;
+      border: 0; border-radius: 50%; cursor: pointer;
+      background: rgba(255,255,255,.32);
+      display: none; place-items: center;
+    }
+    #clear.show { display: grid; }
+    #clear svg { display: block; }
+    #clear:active { transform: scale(.88); }
+
+    /* suggestions open upward, like Spotlight / Safari's bottom bar */
+    #sugs {
+      position: absolute; left: 0; right: 0; bottom: calc(100% + 12px);
+      border-radius: 24px; padding: 6px 0; overflow: hidden; display: none;
+      transform-origin: bottom center;
+      animation: pop .32s var(--ease);
+    }
+    @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: none; } }
+    #sugs div {
+      position: relative; display: flex; align-items: center; gap: 14px;
+      padding: 12px 22px; font-size: 16px; letter-spacing: -.01em;
+      color: rgba(255,255,255,.92); cursor: pointer;
+    }
+    #sugs div + div::before {                              /* iOS hairline separator */
+      content: ""; position: absolute; top: 0; left: 54px; right: 0; height: 1px;
+      background: rgba(255,255,255,.1);
+    }
+    #sugs div svg { flex: none; opacity: .5; }
+    #sugs div:hover, #sugs div.active { background: rgba(255,255,255,.12); }
+
+    /* ---------- blur veil: the Spotlight moment ---------- */
+    #veil {
+      position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0;
+      background: rgba(0,0,0,.38);
+      -webkit-backdrop-filter: blur(26px) saturate(140%);
+      backdrop-filter: blur(26px) saturate(140%);
+      transition: opacity .45s var(--ease);
+    }
+    body.searching #veil { opacity: 1; }
+
+    /* ---------- dock ---------- */
+    .dock {
+      position: fixed; left: 50%; bottom: 3.5vh; transform: translateX(-50%); z-index: 1;
+      display: flex; gap: 16px; padding: 14px 18px; border-radius: 34px;
+    }
+    .app {
+      width: 58px; height: 58px; border-radius: 15px;
+      display: grid; place-items: center; text-decoration: none;
+      background: rgba(255,255,255,.12);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.3);
+      transition: transform .35s var(--ease);
+      color: #fff;
+    }
+    .app:hover { transform: translateY(-5px) scale(1.1); }
+    .app:active { transform: scale(.9); transition-duration: .12s; }
+    .app svg { width: 30px; height: 30px; display: block; opacity: .92; }
+
+    /* ---------- background picker ---------- */
+    .bgtools { position: fixed; top: 18px; right: 18px; z-index: 2; display: flex; gap: 8px; }
+    .bgtools button {
+      width: 40px; height: 40px; padding: 0; border-radius: 50%; cursor: pointer; color: #fff;
+      display: grid; place-items: center; opacity: .45; transition: opacity .3s;
+    }
+    .bgtools button[hidden] { display: none; }
+    .bgtools button:hover, .bgtools button:focus-visible { opacity: 1; }
+    .bgtools svg { width: 19px; height: 19px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { transition-duration: .01s !important; animation-duration: .01s !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="star"><img id="starImg" alt=""></div>
+  <div class="vignette"></div>
+
+  <div class="top">
+    <div id="date"></div>
+    <div id="clock">00:00</div>
+  </div>
+
+  <div class="dock glass" id="dock"></div>
+
+  <div class="bgtools">
+    <button type="button" id="bgReset" class="glass" title="برگشت به بکگراند اصلی" aria-label="برگشت به بکگراند اصلی" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4"/></svg>
+    </button>
+    <button type="button" id="bgPick" class="glass" title="تغییر بکگراند (یا عکس را روی صفحه بکشید)" aria-label="تغییر بکگراند">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="4"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg>
+    </button>
+    <input type="file" id="bgFile" accept="image/*" hidden>
+  </div>
+
+  <div id="veil"></div>
+
+  <div class="wrap">
+    <form id="form" autocomplete="off">
+      <div class="field glass">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="q" placeholder="Search" autofocus autocomplete="off" spellcheck="false">
+        <button type="button" id="clear" aria-label="Clear"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg></button>
+      </div>
+      <div id="sugs" class="glass"></div>
+    </form>
+  </div>
+
+  <script src="newtab.js"></script>
+</body>
+</html>

@@ -1,0 +1,128 @@
+{
+ "manifest_version": 3,
+ "name": "Video Study Companion",
+ "description": "Summarizes, explains and fact-checks the video you are watching, using the AI chat you choose.",
+ "version": "21.0",
+ "icons": {
+  "16": "icon16.png",
+  "48": "icon48.png",
+  "128": "icon128.png"
+ },
+ "permissions": [
+  "storage",
+  "unlimitedStorage",
+  "scripting",
+  "activeTab",
+  "tabCapture",
+  "offscreen"
+ ],
+ "host_permissions": [
+  "<all_urls>"
+ ],
+ "background": {
+  "service_worker": "background.js"
+ },
+ "content_scripts": [
+  {
+   "matches": [
+    "<all_urls>"
+   ],
+   "js": [
+    "proxy-main.js"
+   ],
+   "run_at": "document_start",
+   "all_frames": true,
+   "world": "MAIN"
+  },
+  {
+   "matches": [
+    "<all_urls>"
+   ],
+   "css": [
+    "content.css"
+   ],
+   "js": [
+    "lib-darkreader.js",
+    "theme.js"
+   ],
+   "run_at": "document_start",
+   "all_frames": true
+  },
+  {
+   "matches": [
+    "<all_urls>"
+   ],
+   "exclude_matches": [
+    "https://claude.ai/*",
+    "https://chatgpt.com/*",
+    "https://gemini.google.com/*",
+    "https://chat.deepseek.com/*",
+    "https://grok.com/*",
+    "https://www.perplexity.ai/*"
+   ],
+   "js": [
+    "ui.js",
+    "prompts.js",
+    "content.js"
+   ],
+   "all_frames": true
+  },
+  {
+   "matches": [
+    "https://www.youtube.com/*"
+   ],
+   "js": [
+    "page.js"
+   ],
+   "world": "MAIN"
+  },
+  {
+   "matches": [
+    "https://claude.ai/*",
+    "https://chatgpt.com/*",
+    "https://gemini.google.com/*",
+    "https://chat.deepseek.com/*",
+    "https://grok.com/*",
+    "https://www.perplexity.ai/*"
+   ],
+   "js": [
+    "ui.js",
+    "ai.js"
+   ]
+  },
+  {
+   "matches": [
+    "<all_urls>"
+   ],
+   "js": [
+    "jozve-content.js"
+   ]
+  }
+ ],
+ "web_accessible_resources": [
+  {
+   "resources": [
+    "icon128.png",
+    "pdf.html",
+    "lib/Vazirmatn-Regular.woff2",
+    "lib/BNazanin.ttf",
+    "fonts/*",
+    "popup.html",
+    "nazanin.ttf"
+   ],
+   "matches": [
+    "<all_urls>"
+   ]
+  }
+ ],
+ "action": {
+  "default_icon": "icon48.png"
+ },
+ "minimum_chrome_version": "116",
+ "content_security_policy": {
+  "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+ },
+ "chrome_url_overrides": {
+  "newtab": "newtab.html"
+ }
+}

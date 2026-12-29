@@ -1,0 +1,21 @@
+<!doctype html><html><head><meta charset="utf-8"><script src="ui.js"></script></head>
+<body data-w style="width:234px"><div id="w" data-dir dir="rtl">
+<style>
+.tabs{display:flex;gap:6px}.tabs button{padding:8px 4px;font-size:14px;white-space:nowrap}
+.row{display:flex;align-items:center;justify-content:space-between}
+input.switch{appearance:none;width:46px;height:28px;border-radius:99px;background:rgba(255,255,255,.18);position:relative;cursor:pointer;margin:0;transition:background .2s}
+input.switch::before{display:none}input.switch::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s}
+input.switch:checked{background:#9b2c4e}input.switch:checked::after{transform:translateX(18px)}
+</style>
+<div class="tabs" dir="ltr"><button id="video">ویدیو</button><button id="pdf">PDF</button><button id="iosTab">iOS Style</button></div>
+<div id="iosPanel" hidden>
+<label class="row">روشن / خاموش<input type="checkbox" class="switch" id="ios"></label>
+<label class="row">فونت iOS<input type="checkbox" class="switch" id="font"></label>
+<label class="row">تم تیره<input type="checkbox" class="switch" id="dark"></label>
+<label class="row" dir="auto">Starlight New Tab<input type="checkbox" class="switch" id="newtab"></label>
+<button id="site">غیرفعال برای این سایت</button>
+</div>
+<label>زبان<select id="lang"><option value="en">English</option><option value="fa">فارسی</option></select></label>
+<label>زبان جواب AI<select id="answer"><option value="fa">فارسی</option><option value="en">English</option></select></label>
+<button id="stt" style="min-height:44px">Speech to Text</button>
+<div id="status"></div></div><script src="popup.js"></script></body></html>
